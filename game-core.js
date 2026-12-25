@@ -82,8 +82,8 @@ export function chooseComputerMove(board, computerMark, difficulty = "unbeatable
   if (computerMark !== "X" && computerMark !== "O") {
     throw new TypeError("Computer mark must be X or O.");
   }
-  if (difficulty !== "easy" && difficulty !== "unbeatable") {
-    throw new TypeError("Difficulty must be easy or unbeatable.");
+  if (!["easy", "medium", "unbeatable"].includes(difficulty)) {
+    throw new TypeError("Difficulty must be easy, medium, or unbeatable.");
   }
   if (typeof random !== "function") {
     throw new TypeError("Random source must be a function.");
@@ -92,6 +92,28 @@ export function chooseComputerMove(board, computerMark, difficulty = "unbeatable
   const legalMoves = [...board.keys()].filter((index) => board[index] === null);
   if (getWinner(board) || legalMoves.length === 0) return null;
   if (difficulty === "easy") {
+    const value = random();
+    if (!Number.isFinite(value) || value < 0 || value >= 1) {
+      throw new RangeError("Random source must return a value between 0 and 1.");
+    }
+    return legalMoves[Math.floor(value * legalMoves.length)];
+  }
+
+  if (difficulty === "medium") {
+    const opponentMark = computerMark === "X" ? "O" : "X";
+    const findImmediateMove = (mark) => legalMoves.find((index) => {
+      const result = makeMove(board, index, mark);
+      return getWinner(result.board) === mark;
+    });
+
+    const winningMove = findImmediateMove(computerMark);
+    if (winningMove !== undefined) return winningMove;
+
+    const blockingMove = findImmediateMove(opponentMark);
+    if (blockingMove !== undefined) return blockingMove;
+
+    if (board[4] === null) return 4;
+
     const value = random();
     if (!Number.isFinite(value) || value < 0 || value >= 1) {
       throw new RangeError("Random source must return a value between 0 and 1.");

@@ -73,6 +73,18 @@ test("easy computer chooses a legal move", () => {
   assert.equal(chooseComputerMove(["X", null, null, null, "O", null, null, null, null], "O", "easy", () => 0), 1);
 });
 
+test("medium computer takes a win or blocks an immediate loss", () => {
+  const winningBoard = ["O", "O", null, "X", "X", null, null, null, null];
+  assert.equal(chooseComputerMove(winningBoard, "O", "medium", () => 0), 2);
+
+  const blockingBoard = ["X", "X", null, "O", null, null, null, null, null];
+  assert.equal(chooseComputerMove(blockingBoard, "O", "medium", () => 0), 2);
+});
+
+test("medium computer prefers the center", () => {
+  assert.equal(chooseComputerMove([...EMPTY_BOARD], "O", "medium", () => 0), 4);
+});
+
 test("unbeatable computer wins immediately when possible", () => {
   const board = ["O", "O", null, "X", "X", null, null, null, null];
   assert.equal(chooseComputerMove(board, "O"), 2);
@@ -105,5 +117,5 @@ test("unbeatable computer cannot be forced to lose", () => {
 test("computer returns no move for a finished board and rejects invalid input", () => {
   assert.equal(chooseComputerMove(["X", "X", "X", "O", "O", null, null, null, null], "O"), null);
   assert.throws(() => chooseComputerMove([...EMPTY_BOARD], "Y"), /Computer mark must be X or O/);
-  assert.throws(() => chooseComputerMove([...EMPTY_BOARD], "O", "medium"), /Difficulty must be easy or unbeatable/);
+  assert.throws(() => chooseComputerMove([...EMPTY_BOARD], "O", "expert"), /Difficulty must be easy, medium, or unbeatable/);
 });

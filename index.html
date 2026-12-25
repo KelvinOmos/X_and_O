@@ -54,33 +54,46 @@
         <div class="play-area">
           <div class="lobby-card">
             <div class="lobby-heading">
-              <span>PLAY A MATCH</span>
-              <span class="lobby-chip"><span class="live-dot"></span> ONLINE</span>
+              <span>CHOOSE YOUR TABLE</span>
+              <span class="lobby-chip"><span class="live-dot"></span> READY</span>
             </div>
-            <label class="name-control">
-              <span class="visually-hidden">Your display name</span>
-              <input id="player-name" type="text" maxlength="20" autocomplete="off" placeholder="YOUR NAME">
-            </label>
-            <div class="lobby-actions">
-              <button class="create-button" id="create-match" type="button">Create match</button>
-              <label class="join-control">
-                <span class="visually-hidden">Friend's six-character match code</span>
-                <input id="join-code" type="text" maxlength="6" autocomplete="off" placeholder="FRIEND'S CODE" aria-label="Friend's six-character match code">
-                <button class="join-button" id="join-match" type="button">Join</button>
+            <div class="mode-tabs" role="tablist" aria-label="Choose play mode">
+              <button class="mode-tab active" type="button" role="tab" aria-selected="true" data-lobby-mode="online">Online</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false" data-lobby-mode="computer">Computer</button>
+              <button class="mode-tab" type="button" role="tab" aria-selected="false" data-lobby-mode="local">Local</button>
+            </div>
+            <div class="mode-panel" data-panel="online">
+              <label class="name-control">
+                <span class="visually-hidden">Your display name</span>
+                <input id="player-name" type="text" maxlength="20" autocomplete="off" placeholder="YOUR NAME">
               </label>
+              <div class="lobby-actions">
+                <button class="create-button" id="create-match" type="button">Create match</button>
+                <label class="join-control">
+                  <span class="visually-hidden">Friend's six-character match code</span>
+                  <input id="join-code" type="text" maxlength="6" autocomplete="off" placeholder="FRIEND'S CODE" aria-label="Friend's six-character match code">
+                  <button class="join-button" id="join-match" type="button">Join</button>
+                </label>
+              </div>
+              <p id="match-code" class="match-code" hidden>SHARE THIS CODE <strong id="match-code-value"></strong></p>
             </div>
-            <p id="match-code" class="match-code" hidden>SHARE THIS CODE <strong id="match-code-value"></strong></p>
-            <div class="computer-controls">
-              <label class="computer-difficulty">
-                <span>Play against computer</span>
-                <select id="computer-difficulty" aria-label="Computer difficulty">
-                  <option value="easy">Easy</option>
-                  <option value="unbeatable">Unbeatable</option>
-                </select>
-              </label>
-              <button class="computer-button" id="play-computer" type="button">Play computer</button>
+            <div class="mode-panel" data-panel="computer" hidden>
+              <div class="computer-controls">
+                <label class="computer-difficulty">
+                  <span>Difficulty</span>
+                  <select id="computer-difficulty" aria-label="Computer difficulty">
+                    <option value="easy">Easy</option>
+                      <option value="medium">Medium</option>
+                      <option value="unbeatable">Unbeatable</option>
+                  </select>
+                </label>
+                <button class="computer-button" id="play-computer" type="button">Start match</button>
+              </div>
+              <p class="difficulty-help" id="difficulty-help">Medium: takes wins, blocks losses, and prefers strong positions.</p>
             </div>
-            <button class="practice-button" id="practice-mode" type="button">Play with a friend on this device</button>
+            <div class="mode-panel" data-panel="local" hidden>
+              <button class="practice-button practice-start" id="practice-mode" type="button">Start local match</button>
+            </div>
           </div>
 
           <p id="status-message" class="status-message" aria-live="polite">Starting…</p>

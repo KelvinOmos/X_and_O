@@ -34,6 +34,9 @@ const howToPlayClose  = document.querySelector("#how-to-play-close");
 const shareGameButton = document.querySelector("#share-game");
 const shareStatus     = document.querySelector("#share-status");
 let shareStatusTimer = null;
+const lobbyTabs = [...document.querySelectorAll("[data-lobby-mode]")];
+const lobbyPanels = [...document.querySelectorAll("[data-panel]")];
+const difficultyHelp = document.querySelector("#difficulty-help");
 const ROOM_CODE_KEY  = "three-in-a-row-room-code";
 const ROOM_TOKEN_KEY = "three-in-a-row-room-token";
 
@@ -295,12 +298,12 @@ function startComputerGame() {
   mode = "computer";
   players = [
     { mark: "X", name: "You" },
-    { mark: "O", name: computerDifficulty === "easy" ? "Easy computer" : "Computer" },
+    { mark: "O", name: `${computerDifficulty.charAt(0).toUpperCase()}${computerDifficulty.slice(1)} computer` },
   ];
   practiceStartingPlayer = "X";
   scores = { X: 0, O: 0, draw: 0 };
   resetBoard(practiceStartingPlayer);
-  setStatus(`Playing against the ${computerDifficulty === "easy" ? "easy" : "unbeatable"} computer. You are X.`);
+  setStatus(`Playing against the ${computerDifficulty} computer. You are X.`);
 }
 
 // ─── Online mode — state ──────────────────────────────────────────────────────
@@ -474,12 +477,32 @@ joinButton.addEventListener("click", joinMatch);
 computerButton.addEventListener("click", startComputerGame);
 computerDifficultySelect.addEventListener("change", () => {
   computerDifficulty = computerDifficultySelect.value;
+  const helpText = {
+    easy: "Easy: relaxed play with mostly random moves.",
+    medium: "Medium: takes wins, blocks losses, and prefers strong positions.",
+    unbeatable: "Unbeatable: perfect play with no forced loss.",
+  };
+  difficultyHelp.textContent = helpText[computerDifficulty];
   if (mode === "computer") {
     players.find((player) => player.mark === "O").name =
-      computerDifficulty === "easy" ? "Easy computer" : "Computer";
-    setStatus(`Computer difficulty: ${computerDifficulty === "easy" ? "easy" : "unbeatable"}.`);
+      `${computerDifficulty.charAt(0).toUpperCase()}${computerDifficulty.slice(1)} computer`;
+    setStatus(`Computer difficulty: ${computerDifficulty}.`);
     render();
   }
+});
+
+lobbyTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const selectedMode = tab.dataset.lobbyMode;
+    lobbyTabs.forEach((item) => {
+      const active = item === tab;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-selected", String(active));
+    });
+    lobbyPanels.forEach((panel) => {
+      panel.hidden = panel.dataset.panel !== selectedMode;
+    });
+  });
 });
 
 practiceButton.addEventListener("click", leaveMatch);
