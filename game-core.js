@@ -50,3 +50,68 @@ export function makeTurn(board, index, player, currentPlayer) {
   }
   return makeMove(board, index, player);
 }
+
+function minimax(board, currentPlayer, computerMark, depth) {
+  const winner = getWinner(board);
+  if (winner === computerMark) return 10 - depth;
+  if (winner) return depth - 10;
+  if (isDraw(board)) return 0;
+
+  const opponentMark = computerMark === "X" ? "O" : "X";
+  const maximizing = currentPlayer === computerMark;
+  let bestScore = maximizing ? -Infinity : Infinity;
+
+  for (const index of board.keys()) {
+    if (board[index] !== null) continue;
+    const result = makeMove(board, index, currentPlayer);
+    const nextPlayer = currentPlayer === "X" ? "O" : "X";
+    const score = minimax(result.board, nextPlayer, computerMark, depth + 1);
+    bestScore = maximizing
+      ? Math.max(bestScore, score)
+      : Math.min(bestScore, score);
+  }
+
+  return bestScore;
+}
+
+export function chooseComputerMove(board, computerMark, difficulty = "unbeatable", random = Math.random) {
+  if (!Array.isArray(board) || board.length !== 9 ||
+      board.some((cell) => cell !== null && cell !== "X" && cell !== "O")) {
+    throw new TypeError("A tic-tac-toe board must contain 9 valid cells.");
+  }
+  if (computerMark !== "X" && computerMark !== "O") {
+    throw new TypeError("Computer mark must be X or O.");
+  }
+  if (difficulty !== "easy" && difficulty !== "unbeatable") {
+    throw new TypeError("Difficulty must be easy or unbeatable.");
+  }
+  if (typeof random !== "function") {
+    throw new TypeError("Random source must be a function.");
+  }
+
+  const legalMoves = [...board.keys()].filter((index) => board[index] === null);
+  if (getWinner(board) || legalMoves.length === 0) return null;
+  if (difficulty === "easy") {
+    const value = random();
+    if (!Number.isFinite(value) || value < 0 || value >= 1) {
+      throw new RangeError("Random source must return a value between 0 and 1.");
+    }
+    return legalMoves[Math.floor(value * legalMoves.length)];
+  }
+
+  let bestScore = -Infinity;
+  let bestMoves = [];
+  for (const index of legalMoves) {
+    const result = makeMove(board, index, computerMark);
+    const nextPlayer = computerMark === "X" ? "O" : "X";
+    const score = minimax(result.board, nextPlayer, computerMark, 1);
+    if (score > bestScore) {
+      bestScore = score;
+      bestMoves = [index];
+    } else if (score === bestScore) {
+      bestMoves.push(index);
+    }
+  }
+
+  return bestMoves[Math.floor(random() * bestMoves.length)];
+}

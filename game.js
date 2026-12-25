@@ -1,4 +1,4 @@
-import { EMPTY_BOARD, getWinner, getWinningLine, isDraw, makeTurn } from "./game-core.js";
+import { chooseComputerMove, EMPTY_BOARD, getWinner, getWinningLine, isDraw, makeTurn } from "./game-core.js";
 
 // ─── DOM refs ─────────────────────────────────────────────────────────────────
 
@@ -18,6 +18,8 @@ const joinCode       = document.querySelector("#join-code");
 const matchCode      = document.querySelector("#match-code");
 const matchCodeValue = document.querySelector("#match-code-value");
 const practiceButton = document.querySelector("#practice-mode");
+const computerDifficultySelect = document.querySelector("#computer-difficulty");
+const computerButton = document.querySelector("#play-computer");
 const newRoundButton = document.querySelector("#new-round");
 const restartButton  = document.querySelector("#restart");
 const playerName     = document.querySelector("#player-name");
@@ -25,15 +27,25 @@ const rematchDialog  = document.querySelector("#rematch-dialog");
 const rematchMessage = document.querySelector("#rematch-message");
 const rematchAccept  = document.querySelector("#rematch-accept");
 const rematchDecline = document.querySelector("#rematch-decline");
+const rematchExit    = document.querySelector("#rematch-exit");
+const howToPlayButton = document.querySelector("#how-to-play");
+const howToPlayDialog = document.querySelector("#how-to-play-dialog");
+const howToPlayClose  = document.querySelector("#how-to-play-close");
+const shareGameButton = document.querySelector("#share-game");
+const shareStatus     = document.querySelector("#share-status");
+let shareStatusTimer = null;
 const ROOM_CODE_KEY  = "three-in-a-row-room-code";
 const ROOM_TOKEN_KEY = "three-in-a-row-room-token";
 
 // ─── Game state ───────────────────────────────────────────────────────────────
 
-let mode          = "practice"; // "practice" | "online"
+let mode          = "practice"; // "practice" | "computer" | "online"
 let board         = [...EMPTY_BOARD];
 let currentPlayer = "X";
 let practiceStartingPlayer = "X";
+let computerDifficulty = computerDifficultySelect.value;
+let computerThinking = false;
+let computerTurnTimer = null;
 let roundOver     = false;
 let activeCode    = null;       // current room code
 let gameSocket    = null;
@@ -71,15 +83,56 @@ function clearReconnectSession() {
   sessionStorage.removeItem(ROOM_CODE_KEY);
 }
 
+function showShareStatus(message, isError = false) {
+  shareStatus.textContent = message;
+  shareStatus.classList.toggle("error", isError);
+  shareStatus.hidden = false;
+  if (shareStatusTimer !== null) clearTimeout(shareStatusTimer);
+  shareStatusTimer = setTimeout(() => {
+    shareStatus.hidden = true;
+    shareStatusTimer = null;
+  }, 3500);
+}
+
+async function shareGame() {
+  const url = new URL("/", location.href).href;
+  const text = activeCode
+    ? `Join my Three in a Row match with code ${activeCode}.`
+    : "Play Three in a Row with me.";
+  const shareData = { title: "Three in a Row", text, url };
+
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      showShareStatus("Shared successfully");
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+  }
+
+  try {
+    const clipboardText = activeCode ? `${text}\n${url}` : url;
+    await navigator.clipboard.writeText(clipboardText);
+    showShareStatus(activeCode ? "Match details copied to clipboard" : "Game link copied to clipboard");
+    setStatus(activeCode ? "Match link and code copied. Send them to your friend." : "Game link copied. Share it with a friend.");
+  } catch {
+    showShareStatus("Could not copy. Please copy the link from your address bar.", true);
+    setStatus("Could not share automatically. Copy the game link from the address bar.", true);
+  }
+}
+
 // ─── Render ───────────────────────────────────────────────────────────────────
 
 function render() {
   const winner   = getWinner(board);
   const draw     = isDraw(board);
   const isOnline = mode === "online";
-  const myTurn   = !isOnline || currentPlayer === yourMark;
+  const isComputer = mode === "computer";
+  const myTurn   = isOnline ? currentPlayer === yourMark : !isComputer || (currentPlayer === "X" && !computerThinking);
   const canPlay  = !roundOver && (!isOnline || connectedCount === 2) && myTurn;
 
+  rematchExit.hidden = !isOnline;
   if (draw && (mode !== "online" || rematchStatus !== "declined")) {
     if (!rematchDialog.open) rematchDialog.showModal();
     const hasVoted = isOnline && rematchVotes[yourMark] !== null;
@@ -132,6 +185,8 @@ function render() {
     isOnline && connectedCount < 2      ? "WAITING FOR OPPONENT"    :
     isOnline && !myTurn                 ? "OPPONENT'S TURN"         :
     isOnline                            ? "YOUR TURN"               :
+    isComputer && currentPlayer === "O" ? "COMPUTER'S TURN"         :
+    isComputer                           ? "YOUR TURN"               :
                                           `${currentPlayer}'S TURN`;
 
   if (winner) {
@@ -157,14 +212,21 @@ function render() {
   joinButton.disabled      = Boolean(matchActive);
   joinCode.disabled        = Boolean(matchActive);
   playerName.disabled      = Boolean(matchActive);
+  computerDifficultySelect.disabled = Boolean(isOnline && activeCode);
+  computerButton.disabled  = Boolean(isOnline && activeCode);
 
   reconnectButton.hidden   = !activeCode || isConnected;
 
   // In online mode: "New round" starts a new round in the same room
   // In practice mode: "New round" resets the local board
-  newRoundButton.disabled  = isOnline && (draw || !roundOver);
+  newRoundButton.disabled  = isOnline
+    ? draw || !roundOver
+    : isComputer && !roundOver;
 
-  restartButton.textContent = isOnline ? "Leave match" : "Reset practice score";
+  restartButton.textContent = isOnline ? "Leave match" : isComputer ? "Reset game score" : "Reset practice score";
+  practiceButton.textContent = isOnline || isComputer
+    ? "Play with a friend on this device"
+    : "Play on this device instead";
 
   matchCode.hidden = !(isOnline && activeCode);
   if (activeCode) matchCodeValue.textContent = activeCode;
@@ -179,15 +241,23 @@ function endLocalRound() {
 }
 
 function playPractice(index) {
+  playLocalMove(index);
+}
+
+function playLocalMove(index) {
   const result = makeTurn(board, index, currentPlayer, currentPlayer);
   if (result.error) return;
   board = result.board;
   endLocalRound();
   if (!roundOver) currentPlayer = currentPlayer === "X" ? "O" : "X";
   render();
+  if (!roundOver && mode === "computer" && currentPlayer === "O") takeComputerTurn();
 }
 
 function resetBoard(startingPlayer = "X") {
+  if (computerTurnTimer !== null) clearTimeout(computerTurnTimer);
+  computerTurnTimer = null;
+  computerThinking = false;
   if (rematchDialog.open) rematchDialog.close();
   board         = [...EMPTY_BOARD];
   currentPlayer = startingPlayer;
@@ -199,6 +269,38 @@ function resetBoard(startingPlayer = "X") {
 function startNextPracticeRound() {
   practiceStartingPlayer = practiceStartingPlayer === "X" ? "O" : "X";
   resetBoard(practiceStartingPlayer);
+  if (mode === "computer" && currentPlayer === "O") takeComputerTurn();
+}
+
+function takeComputerTurn() {
+  if (mode !== "computer" || roundOver || currentPlayer !== "O" || computerThinking) return;
+  computerThinking = true;
+  render();
+  computerTurnTimer = setTimeout(() => {
+    computerTurnTimer = null;
+    if (mode !== "computer" || roundOver || currentPlayer !== "O") return;
+    const index = chooseComputerMove(board, "O", computerDifficulty);
+    computerThinking = false;
+    if (index === null) return;
+    playLocalMove(index);
+  }, 350);
+}
+
+function startComputerGame() {
+  if (mode === "online" && activeCode) {
+    setStatus("Leave your online match before starting a computer game.", true);
+    return;
+  }
+  computerDifficulty = computerDifficultySelect.value;
+  mode = "computer";
+  players = [
+    { mark: "X", name: "You" },
+    { mark: "O", name: computerDifficulty === "easy" ? "Easy computer" : "Computer" },
+  ];
+  practiceStartingPlayer = "X";
+  scores = { X: 0, O: 0, draw: 0 };
+  resetBoard(practiceStartingPlayer);
+  setStatus(`Playing against the ${computerDifficulty === "easy" ? "easy" : "unbeatable"} computer. You are X.`);
 }
 
 // ─── Online mode — state ──────────────────────────────────────────────────────
@@ -357,7 +459,7 @@ function leaveMatch() {
 
 cells.forEach((cell, index) => {
   cell.addEventListener("click", () => {
-    if (mode === "practice") {
+    if (mode !== "online") {
       playPractice(index);
       return;
     }
@@ -369,6 +471,16 @@ cells.forEach((cell, index) => {
 
 createButton.addEventListener("click", createMatch);
 joinButton.addEventListener("click", joinMatch);
+computerButton.addEventListener("click", startComputerGame);
+computerDifficultySelect.addEventListener("change", () => {
+  computerDifficulty = computerDifficultySelect.value;
+  if (mode === "computer") {
+    players.find((player) => player.mark === "O").name =
+      computerDifficulty === "easy" ? "Easy computer" : "Computer";
+    setStatus(`Computer difficulty: ${computerDifficulty === "easy" ? "easy" : "unbeatable"}.`);
+    render();
+  }
+});
 
 practiceButton.addEventListener("click", leaveMatch);
 
@@ -405,6 +517,12 @@ rematchDecline.addEventListener("click", () => {
   rematchDialog.close();
 });
 
+rematchExit.addEventListener("click", leaveMatch);
+
+howToPlayButton.addEventListener("click", () => howToPlayDialog.showModal());
+howToPlayClose.addEventListener("click", () => howToPlayDialog.close());
+shareGameButton.addEventListener("click", shareGame);
+
 rematchDialog.addEventListener("cancel", (event) => {
   if (mode === "online" && isDraw(board)) event.preventDefault();
 });
@@ -415,8 +533,9 @@ restartButton.addEventListener("click", () => {
     return;
   }
   scores = { X: 0, O: 0, draw: 0 };
-  resetBoard();
-  setStatus("Practice score reset.");
+  practiceStartingPlayer = "X";
+  resetBoard(practiceStartingPlayer);
+  setStatus(mode === "computer" ? "Computer game score reset." : "Practice score reset.");
 });
 
 reconnectButton.addEventListener("click", () => {

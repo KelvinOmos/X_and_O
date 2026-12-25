@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY_BOARD, getWinner, getWinningLine, isDraw, makeMove, makeTurn } from "../game-core.js";
+import { chooseComputerMove, EMPTY_BOARD, getWinner, getWinningLine, isDraw, makeMove, makeTurn } from "../game-core.js";
 
 test("starts with an empty board and no result", () => {
   assert.equal(EMPTY_BOARD.length, 9);
@@ -66,4 +66,44 @@ test("only accepts a move from the player whose turn it is", () => {
   const result = makeTurn(board, 0, "X", "X");
   assert.equal(result.error, null);
   assert.equal(result.board[0], "X");
+});
+
+test("easy computer chooses a legal move", () => {
+  assert.equal(chooseComputerMove([...EMPTY_BOARD], "O", "easy", () => 0), 0);
+  assert.equal(chooseComputerMove(["X", null, null, null, "O", null, null, null, null], "O", "easy", () => 0), 1);
+});
+
+test("unbeatable computer wins immediately when possible", () => {
+  const board = ["O", "O", null, "X", "X", null, null, null, null];
+  assert.equal(chooseComputerMove(board, "O"), 2);
+});
+
+test("unbeatable computer blocks an immediate loss", () => {
+  const board = ["X", "X", null, "O", null, null, null, null, null];
+  assert.equal(chooseComputerMove(board, "O"), 2);
+});
+
+test("unbeatable computer cannot be forced to lose", () => {
+  function canHumanForceWin(board, currentPlayer) {
+    const winner = getWinner(board);
+    if (winner) return winner === "X";
+    if (isDraw(board)) return false;
+
+    if (currentPlayer === "O") {
+      const index = chooseComputerMove(board, "O", "unbeatable", () => 0);
+      return canHumanForceWin(makeMove(board, index, "O").board, "X");
+    }
+
+    return board.some((cell, index) =>
+      cell === null && canHumanForceWin(makeMove(board, index, "X").board, "O")
+    );
+  }
+
+  assert.equal(canHumanForceWin([...EMPTY_BOARD], "X"), false);
+});
+
+test("computer returns no move for a finished board and rejects invalid input", () => {
+  assert.equal(chooseComputerMove(["X", "X", "X", "O", "O", null, null, null, null], "O"), null);
+  assert.throws(() => chooseComputerMove([...EMPTY_BOARD], "Y"), /Computer mark must be X or O/);
+  assert.throws(() => chooseComputerMove([...EMPTY_BOARD], "O", "medium"), /Difficulty must be easy or unbeatable/);
 });

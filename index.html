@@ -49,10 +49,12 @@
           </div>
         </div>
 
+        
+
         <div class="play-area">
           <div class="lobby-card">
             <div class="lobby-heading">
-              <span>PLAY WITH A FRIEND</span>
+              <span>PLAY A MATCH</span>
               <span class="lobby-chip"><span class="live-dot"></span> ONLINE</span>
             </div>
             <label class="name-control">
@@ -68,7 +70,17 @@
               </label>
             </div>
             <p id="match-code" class="match-code" hidden>SHARE THIS CODE <strong id="match-code-value"></strong></p>
-            <button class="practice-button" id="practice-mode" type="button">Play on this device instead</button>
+            <div class="computer-controls">
+              <label class="computer-difficulty">
+                <span>Play against computer</span>
+                <select id="computer-difficulty" aria-label="Computer difficulty">
+                  <option value="easy">Easy</option>
+                  <option value="unbeatable">Unbeatable</option>
+                </select>
+              </label>
+              <button class="computer-button" id="play-computer" type="button">Play computer</button>
+            </div>
+            <button class="practice-button" id="practice-mode" type="button">Play with a friend on this device</button>
           </div>
 
           <p id="status-message" class="status-message" aria-live="polite">Starting…</p>
@@ -109,9 +121,15 @@
       </section>
 
       <footer class="footer">
-        <span>BUILT FOR A LITTLE FRIENDLY COMPETITION</span>
+        <span class="footer-tagline">BUILT FOR A LITTLE FRIENDLY COMPETITION</span>
+        <nav class="footer-actions" aria-label="Game utilities">
+          <button class="footer-link" id="how-to-play" type="button">How to play</button>
+          <span class="footer-separator" aria-hidden="true">·</span>
+          <button class="footer-link" id="share-game" type="button">Share game</button>
+        </nav>
         <button class="reset-button" id="restart" type="button">Reset practice score</button>
       </footer>
+      <p id="share-status" class="share-toast" role="status" aria-live="polite" hidden></p>
     </main>
     <dialog id="rematch-dialog" class="rematch-dialog" aria-labelledby="rematch-title" aria-describedby="rematch-message">
       <h2 id="rematch-title">It's a draw</h2>
@@ -120,6 +138,16 @@
         <button id="rematch-accept" class="create-button" type="button">Yes, rematch</button>
         <button id="rematch-decline" class="rematch-decline" type="button">No, thanks</button>
       </div>
+      <button id="rematch-exit" class="rematch-exit" type="button" hidden>Leave multiplayer</button>
+    </dialog>
+    <dialog id="how-to-play-dialog" class="rematch-dialog" aria-labelledby="how-to-play-title">
+      <h2 id="how-to-play-title">How to play</h2>
+      <ol class="how-to-play-steps">
+        <li>Play a friend online or on this device, or choose a computer difficulty.</li>
+        <li>Take turns placing your mark. The first to make three in a row wins.</li>
+        <li>If the board fills, both players can choose whether to rematch.</li>
+      </ol>
+      <button id="how-to-play-close" class="rematch-decline help-close" type="button">Got it</button>
     </dialog>
   </body>
 </html>
